@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bajar la voz</title>
+<style>
+body{margin:0;min-height:100vh;box-sizing:border-box;padding:1.5rem;background:#74101d;color:#fff1cf;font:1.05rem/1.45 "Familjen Grotesk","Segoe UI",sans-serif}
+h1{font:1.6rem/1.1 "Bowlby One","Arial Black",sans-serif;margin:0 0 .8rem}ol{padding-left:1.3rem;margin:0 0 1.2rem}li{margin:.35rem 0}
+button{font:inherit;font-weight:700;min-height:3.2rem;width:100%;border:0;border-radius:99px;background:#ffc933;color:#33090f;cursor:pointer}
+:focus-visible{outline:3px solid #ffc933;outline-offset:3px}#estado{font-weight:600;min-height:3em}[hidden]{display:none}
+</style></head><body>
+<h1>Bajar la voz</h1>
+<div id="pasos"><p>Chrome te va a pedir permiso para escuchar la pestaña del karaoke:</p>
+<ol><li>Elegí la pestaña <b>Karaoke</b>.</li><li>Dejá activado <b>compartir también el audio</b>.</li><li>Tocá <b>Compartir</b>.</li></ol></div>
+<p id="estado" role="status"></p><button id="b">Activar</button>
+<script>
+const $=s=>document.querySelector(s),canal=new BroadcastChannel('voz');
+let ctx,nodo,flujo,nivel=.7,callado=0;
+const decir=t=>$('#estado').textContent=t;
+const avisar=()=>canal.postMessage({activo:!!flujo});
+canal.onmessage=({data})=>{if(data.nivel!=null){nivel=data.nivel;nodo?.port.postMessage(nivel)}if(data.hola)avisar();if(data.apagar){apagar();close()}};
+canal.postMessage({pedir:1});
+function apagar(t=''){flujo?.getTracks().forEach(x=>x.stop());ctx?.close();flujo=ctx=nodo=null;avisar();$('#pasos').hidden=false;$('#b').textContent='Activar';decir(t)}
+$('#b').onclick=async()=>{
+  if(flujo){apagar();return}
+  if(!navigator.mediaDevices?.getDisplayMedia)return decir('Este navegador no lo permite. Abrí el karaoke en Chrome o Edge.');
+  let s;
+  try{s=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser'},audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2},selfBrowserSurface:'exclude',surfaceSwitching:'exclude',systemAudio:'exclude',monitorTypeSurfaces:'exclude'})}
+  catch(e){return decir(e.name==='NotAllowedError'?'No se activó. Tocá Activar y elegí la pestaña Karaoke.':'No se pudo activar: '+e.message)}
+  const a=s.getAudioTracks()[0];
+  if(!a||s.getVideoTracks()[0]?.getSettings().displaySurface!=='browser'){s.getTracks().forEach(x=>x.stop());return decir('Faltó el audio. Tocá Activar, elegí la pestaña Karaoke y dejá activado “compartir también el audio”.')}
+  s.getVideoTracks().forEach(x=>x.stop()); // solo hace falta el sonido
+  try{
+    ctx=new AudioContext({latencyHint:'interactive'});await ctx.audioWorklet.addModule('/voz-worklet.js');
+    nodo=new AudioWorkletNode(ctx,'voz',{outputChannelCount:[2]});nodo.port.postMessage(nivel);
+    nodo.port.onmessage=({data})=>{callado=data.pico<1e-4?callado+1:0;
+      decir(data.mono?'Este tema tiene el sonido igual en los dos lados: la música también va a bajar.':callado>8?'Funcionando, pero no llega sonido. Si el tema está sonando, tocá Desactivar y elegí la pestaña Karaoke.':'Funcionando. Volvé al karaoke y dejá esta ventana abierta, sin cerrarla.')};
+    ctx.createMediaStreamSource(new MediaStream([a])).connect(nodo).connect(ctx.destination);await ctx.resume();
+  }catch(e){s.getTracks().forEach(x=>x.stop());return decir('No se pudo activar: '+e.message)}
+  flujo=s;a.onended=()=>apagar('Se cortó. Tocá Activar para volver a bajar la voz.');
+  $('#pasos').hidden=true;$('#b').textContent='Desactivar';decir('Funcionando. Volvé al karaoke y dejá esta ventana abierta, sin cerrarla.');avisar();
+};
+addEventListener('pagehide',()=>canal.postMessage({activo:false}));
+</script></body></html>

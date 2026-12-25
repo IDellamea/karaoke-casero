@@ -1,0 +1,4 @@
+canciones.json
+*.tmp
+node_modules/
+.claude/

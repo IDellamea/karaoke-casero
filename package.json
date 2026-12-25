@@ -1,0 +1,13 @@
+{
+  "name": "karaoke-casero",
+  "version": "1.0.0",
+  "description": "Karaoke para casa con videos con letra de YouTube, fila de cantantes y control de la voz original",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node servidor.mjs --abrir",
+    "actualizar": "node actualizar.mjs"
+  }
+}
