@@ -25,7 +25,8 @@ async function buscarYoutube(q) {
   return l.filter((_, i) => sirve[i]);
 }
 const srv = createServer(async (req, res) => {
-  const u = new URL(req.url, URL_APP);
+  let u;
+  try { u = new URL(req.url, URL_APP); } catch { res.writeHead(400); return res.end(); }
   const enviar = (c, t, b) => { res.writeHead(c, { 'Content-Type': t + '; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'strict-origin-when-cross-origin' }); res.end(b); };
   try {
     if (u.pathname === '/api/buscar') {
